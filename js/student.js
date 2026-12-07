@@ -484,28 +484,38 @@ function stA3() {
 // ───────────────── 정리: 평화의 다리 ─────────────────
 function stWrap() {
   prog.self = prog.self || [];
-  const root = h("div.wrap");
   const faces = [["😀", "잘해요"], ["🙂", "보통이에요"], ["😥", "어려워요"]];
-  const draw = () => {
+  // 다리 부분만 다시 그리고, 스스로 평가는 다시 그리지 않음(누를 때 깜빡임 방지)
+  const bridgeBox = h("div.bridge-box");
+  const drawBridge = () => {
     const res = S.room.villages || {};
     const done = {}; VILLAGES.forEach((x) => { if (res[x.id]?.a3) done[x.id] = true; });
     if (!S.sync && (prog.a3?.lvl || 0) >= SCALE_LEVELS.length) done[S.v] = true;
-    root.replaceChildren(
-      h("div.panel.center-text.wrap-hero", h("img.story-img", { src: IMG.bridgeDone, alt: "" }), h("h2", "평화의 다리가 놓였어요!"), bridgeSVG(VILLAGES, done),
-        h("p", "같은 단위(L, mL)로 재니까 여섯 마을의 들이가 똑같아졌어요.")),
-      h("div.panel", h("h3", "📝 스스로 평가해 봐요"),
-        SELF_CHECK.map((text, i) => h("div.self-row", h("span.self-q", text, speakBtn(text)),
-          h("div.faces", faces.map(([f, label], k) => h("button.face", {
-            type: "button", "aria-pressed": String(prog.self[i] === k), title: label,
-            onclick: () => { prog.self[i] = k; saveProg(); push(`devices/${devId()}`, { self: prog.self.map((x) => (x == null ? -1 : x)) }); draw(); },
-          }, f)))))),
-      h("div.panel.homework", h("h3", "🕵️ 우리 집 들이 탐정 (과제)"),
-        h("p", "집에 있는 물건 3개의 들이를 라벨에서 찾아 L나 mL로 적어 와요."),
-        h("p.small", "예) 우유 200 mL, 생수 2 L, 샴푸 500 mL")),
-    );
+    const key = JSON.stringify(done);
+    if (bridgeBox.dataset.key === key) return;
+    bridgeBox.dataset.key = key;
+    bridgeBox.replaceChildren(bridgeSVG(VILLAGES, done));
   };
-  draw();
-  return { el: root, update: draw };
+  const rows = SELF_CHECK.map((text, i) => {
+    const btns = faces.map(([f, label], k) => h("button.face", {
+      type: "button", "aria-pressed": String(prog.self[i] === k), title: label,
+      onclick: () => {
+        prog.self[i] = k; saveProg();
+        btns.forEach((b, j) => b.setAttribute("aria-pressed", String(j === k)));
+        push(`devices/${devId()}`, { self: prog.self.map((x) => (x == null ? -1 : x)) });
+      },
+    }, f));
+    return h("div.self-row", h("span.self-q", text, speakBtn(text)), h("div.faces", btns));
+  });
+  const root = h("div.wrap",
+    h("div.panel.center-text.wrap-hero", h("img.story-img", { src: IMG.bridgeDone, alt: "" }), h("h2", "평화의 다리가 놓였어요!"), bridgeBox,
+      h("p", "같은 단위(L, mL)로 재니까 여섯 마을의 들이가 똑같아졌어요.")),
+    h("div.panel", h("h3", "📝 스스로 평가해 봐요"), rows),
+    h("div.panel.homework", h("h3", "🕵️ 우리 집 들이 탐정 (과제)"),
+      h("p", "집에 있는 물건 3개의 들이를 라벨에서 찾아 L나 mL로 적어 와요."),
+      h("p.small", "예) 우유 200 mL, 생수 2 L, 샴푸 500 mL")));
+  drawBridge();
+  return { el: root, update: drawBridge };
 }
 
 boot();
